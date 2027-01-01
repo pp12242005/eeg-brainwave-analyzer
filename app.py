@@ -57,3 +57,50 @@ st.info(
     f"Sampling rate: {raw.info['sfreq']:.0f} Hz | "
     f"Duration: {raw.times[-1]:.1f} s"
 )
+
+import numpy as np
+
+# --- WEEK 2: EPOCHING, ARTIFACT REJECTION & QC METRICS ---
+st.divider()
+st.subheader("Week 2: Epoch-Level Artifact Rejection & QC Summary")
+
+# Create 2-second non-overlapping epochs from cleaned data
+epoch_duration = 2.0
+events = mne.make_fixed_length_events(raw_clean, duration=epoch_duration)
+epochs_all = mne.Epochs(
+    raw_clean, events, tmin=0, tmax=epoch_duration,
+    baseline=None, preload=True, verbose=False
+)
+
+# Sidebar threshold control
+reject_uv = st.sidebar.slider("Artifact Rejection Threshold (µV peak-to-peak)", 50, 300, 150, 10)
+reject_criteria = dict(eeg=reject_uv * 1e-6)  # MNE uses Volts internally
+
+epochs_clean = epochs_all.copy().drop_bad(reject=reject_criteria, verbose=False)
+
+n_total = len(epochs_all)
+n_kept = len(epochs_clean)
+pct_kept = (n_kept / n_total) * 100 if n_total > 0 else 0
+
+# Compute mean Alpha (8-12 Hz) & Beta (13-30 Hz) power before vs. after cleaning
+def get_band_power(inst, fmin, fmax):
+    psd = inst.compute_psd(fmin=fmin, fmax=fmax, verbose=False)
+    return float(np.mean(psd.get_data()) * 1e12)  # convert V^2/Hz to µV^2/Hz
+
+raw_alpha = get_band_power(raw, 8, 12)
+clean_alpha = get_band_power(epochs_clean, 8, 12) if n_kept > 0 else 0.0
+raw_beta = get_band_power(raw, 13, 30)
+clean_beta = get_band_power(epochs_clean, 13, 30) if n_kept > 0 else 0.0
+
+# QC Metrics Panel
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Epochs Kept", f"{n_kept} / {n_total}")
+m2.metric("Data Retained", f"{pct_kept:.1f}%")
+m3.metric("Alpha Power (8–12 Hz)", f"{clean_alpha:.2f} µV²/Hz", f"{clean_alpha - raw_alpha:+.2f} vs raw")
+m4.metric("Beta Power (13–30 Hz)", f"{clean_beta:.2f} µV²/Hz", f"{clean_beta - raw_beta:+.2f} vs raw")
+
+st.caption(
+    "**Honest Limitations / Failure Modes:** Simple peak-to-peak amplitude thresholding "
+    "flags large spikes and blinks by dropping entire 2-second epochs. It does not yet "
+    "separate subtle EOG/ECG components via ICA or interpolate individual noisy channels."
+)
