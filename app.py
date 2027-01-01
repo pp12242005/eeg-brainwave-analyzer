@@ -73,10 +73,13 @@ epochs_all = mne.Epochs(
 )
 
 # Sidebar threshold control
-reject_uv = st.sidebar.slider("Artifact Rejection Threshold (µV peak-to-peak)", 50, 300, 150, 10)
+reject_uv = st.sidebar.slider("Artifact Rejection Threshold (µV peak-to-peak)", 50, 500, 250, 10)
 reject_criteria = dict(eeg=reject_uv * 1e-6)  # MNE uses Volts internally
 
 epochs_clean = epochs_all.copy().drop_bad(reject=reject_criteria, verbose=False)
+# Quick diagnostic so users know where to set the threshold
+ptp_uv = (epochs_all.get_data().max(axis=(1, 2)) - epochs_all.get_data().min(axis=(1, 2))) * 1e6
+st.caption(f"**Recording peak-to-peak range across 30 epochs:** min {ptp_uv.min():.0f} µV | median {np.median(ptp_uv):.0f} µV | max {ptp_uv.max():.0f} µV")
 
 n_total = len(epochs_all)
 n_kept = len(epochs_clean)
