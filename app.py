@@ -18,19 +18,31 @@ def load_real_eeg(subject=1, run=2):
 
 # Sidebar Controls
 st.sidebar.header("Preprocessing Controls")
-apply_bandpass = st.sidebar.checkbox("Apply Bandpass Filter (1–40 Hz)", value=True)
-notch_freq = st.sidebar.selectbox("Notch Filter (Line Noise)", [None, 50, 60], index=2)
+apply_bandpass = st.sidebar.checkbox("Apply Bandpass Filter", value=True)
 l_freq = st.sidebar.slider("Low-cut (Hz)", 0.5, 4.0, 1.0, 0.5) if apply_bandpass else None
-h_freq = st.sidebar.slider("High-cut (Hz)", 20.0, 50.0, 40.0, 1.0) if apply_bandpass else None
+h_freq = st.sidebar.slider("High-cut (Hz)", 20.0, 80.0, 40.0, 1.0) if apply_bandpass else None
+
+# Smart default: only turn notch filter ON if high-cut is > 45 Hz (or bandpass is off)
+default_notch = (not apply_bandpass) or (h_freq is not None and h_freq > 45.0)
+apply_notch = st.sidebar.checkbox(
+    "Apply Notch Filter (Line Noise)",
+    value=default_notch,
+    help="Usually redundant when high-cut is <= 45 Hz unless you see a spike in the PSD."
+)
+notch_freq = st.sidebar.selectbox(
+    "Notch frequency (Hz)",
+    [50.0, 60.0],
+    index=0,
+    disabled=not apply_notch
+)
 
 raw = load_real_eeg(subject=1, run=2)
 raw_clean = raw.copy()
 
 if apply_bandpass:
     raw_clean.filter(l_freq=l_freq, h_freq=h_freq, verbose=False)
-if notch_freq is not None:
+if apply_notch:
     raw_clean.notch_filter(freqs=notch_freq, verbose=False)
-
 # Side-by-side PSD Comparison
 st.subheader("Power Spectral Density (PSD): Raw vs. Cleaned")
 col1, col2 = st.columns(2)
@@ -84,6 +96,35 @@ st.caption(f"**Recording peak-to-peak range across 30 epochs:** min {ptp_uv.min(
 n_total = len(epochs_all)
 n_kept = len(epochs_clean)
 pct_kept = (n_kept / n_total) * 100 if n_total > 0 else 0
+# --- Step-by-Step QC Metrics & Visuals ---
+dropped_epochs = n_total - n_kept
+drop_pct = (dropped_epochs / n_total * 100) if n_total > 0 else 0.0
+
+raw_ptp = np.ptp(raw.get_data(picks="eeg")) * 1e6         # convert V -> µV
+filt_ptp = np.ptp(raw_clean.get_data(picks="eeg")) * 1e6
+clean_ptp = np.ptp(epochs_clean.get_data()) * 1e6 if n_kept > 0 else 0.0
+
+st.markdown("### Preprocessing Pipeline & QC")
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Raw Range (µV)", f"{raw_ptp:.1f}")
+c2.metric("Filtered Range (µV)", f"{filt_ptp:.1f}")
+c3.metric("Clean Range (µV)", f"{clean_ptp:.1f}")
+c4.metric("Epochs Dropped", f"{dropped_epochs}/{n_total}", f"{drop_pct:.1f}%", delta_color="inverse")
+
+tab1, tab2, tab3 = st.tabs(["1. Raw", "2. Filtered", "3. Artifact-Rejected"])
+with tab1:
+    st.pyplot(raw.plot(duration=5.0, n_channels=5, scalings="auto", show=False))
+with tab2:
+    filter_label = f"{l_freq}–{h_freq} Hz" if apply_bandpass else "No bandpass"
+    if apply_notch:
+        filter_label += f" + {int(notch_freq)} Hz Notch"
+    st.pyplot(raw_clean.plot(duration=5.0, n_channels=5, scalings="auto", show=False))
+    st.caption(f"Applied: {filter_label}")
+with tab3:
+    if n_kept > 0:
+        st.pyplot(epochs_clean.plot(n_epochs=3, n_channels=5, scalings="auto", show=False))
+    else:
+        st.warning("All epochs were rejected—try raising the peak-to-peak threshold.")
 
 # Compute mean Alpha (8-12 Hz) & Beta (13-30 Hz) power before vs. after cleaning
 def get_band_power(inst, fmin, fmax):
