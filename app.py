@@ -60,9 +60,10 @@ with col2:
     raw_clean.compute_psd(fmax=70, verbose=False).plot(
         average=True, amplitude=False, axes=ax2, show=False
     )
-    ax2.set_title(f"Cleaned EEG (BP: {l_freq}-{h_freq} Hz | Notch: {notch_freq} Hz)")
-    st.pyplot(fig2)
-
+   bp_str = f"BP: {l_freq}–{h_freq} Hz" if apply_bandpass else "BP: Off"
+notch_str = f"Notch: {notch_freq} Hz" if apply_notch else "Notch: Off"
+ax2.set_title(f"Cleaned EEG ({bp_str} | {notch_str})")
+st.pyplot(fig2)
 # Quick QC Readout
 st.info(
     f"**Recording info:** {len(raw.ch_names)} EEG channels | "
@@ -85,7 +86,7 @@ epochs_all = mne.Epochs(
 )
 
 # Sidebar threshold control
-reject_uv = st.sidebar.slider("Artifact Rejection Threshold (µV peak-to-peak)", 50, 500, 250, 10)
+reject_uv = st.sidebar.slider("Artifact Rejection Threshold (µV peak-to-peak)", 50, 600, 500, 10)
 reject_criteria = dict(eeg=reject_uv * 1e-6)  # MNE uses Volts internally
 
 epochs_clean = epochs_all.copy().drop_bad(reject=reject_criteria, verbose=False)
