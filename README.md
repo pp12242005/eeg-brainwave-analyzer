@@ -1,15 +1,32 @@
 # EEG Real-Data Signal Hygiene & QC Analyzer
 
-A cloud-first Streamlit web app built with **MNE-Python** for rapid, zero-setup quality control on real human EEG recordings (PhysioNet EEGBCI dataset).
+An interactive, cloud-deployed EEG preprocessing and spectral analysis tool built with **Python**, **MNE-Python**, and **Streamlit**. Runs directly on real **PhysioNet EEGBCI** recordings (Subject 1, Run 2 — 2 min eyes-closed rest, 64 channels, 160 Hz)[cite: 6].
 
-**Live App:** https://eeg-brainwave-analyzer-g6cyja8bftfiey7pomjgn7.streamlit.app
+🔗 **Live App:** [eeg-brainwave-analyzer](https://eeg-brainwave-analyzer-g6cyja8bftfiey7pomjgn7.streamlit.app/)
 
-## What It Does
-- **Real-world data ingestion:** Loads 64-channel PhysioNet EEGBCI (EDF+) resting-state EEG directly in the cloud (160 Hz, ~61 s).
-- **Interactive filtering:** Applies configurable 1–40 Hz bandpass filtering and 50/60 Hz notch filtering with side-by-side Raw vs. Cleaned Power Spectral Density (PSD) comparison.
-- **Automated epoch QC:** Segments recordings into 2-second epochs, displays the recording's actual peak-to-peak amplitude range (min / median / max µV), drops high-amplitude artifacts via a tunable threshold slider (50–500 µV), and reports **epochs kept**, **data retention (%)**, and **Alpha (8–12 Hz) / Beta (13–30 Hz)** band power shifts.
+---
 
-## Known Limitations
-- Uses simple peak-to-peak amplitude thresholding (drops entire 2-second epochs on large spikes/blinks).
-- Does not yet separate EOG/ECG artifacts via ICA or interpolate individual noisy channels.
-- Band power delta compares `Epochs` PSD against continuous `Raw` PSD, which can differ in scaling depending on filter and windowing settings.
+## Pipeline Overview
+
+1. **Bandpass Filtering (1–40 Hz default):** Removes slow baseline drift (< 1 Hz) and high-frequency muscle/line noise (> 40 Hz) while preserving Delta, Theta, Alpha, Beta, and low Gamma bands[cite: 6].
+2. **Optional Notch Filter (50/60 Hz):** Defaults to **OFF** when the high-cut cutoff is ≤ 45 Hz (since line noise is already attenuated by the bandpass roll-off), and can be toggled on manually if a spike appears in the PSD[cite: 6, 9, 12].
+3. **Epoching & Peak-to-Peak Artifact Rejection:** Slices the signal into fixed 2-second non-overlapping epochs and drops windows exceeding the user-selected peak-to-peak amplitude threshold (µV)[cite: 5, 8]. Default threshold is set to `500 µV` based on this recording's distribution (338–548 µV range, median 462 µV).
+4. **Step-by-Step QC & Visualization:**
+   * Side-by-side **Power Spectral Density (PSD)** plots (Raw vs. Cleaned)[cite: 6, 12]
+   * Stage-by-stage **signal range (µV)** and **% of epochs dropped/retained**
+   * Tabbed waveform preview across **1. Raw → 2. Filtered → 3. Artifact-Rejected**[cite: 13, 14]
+5. **Spectral Band Power:** Computes mean Alpha (8–12 Hz) and Beta (13–30 Hz) power from the cleaned epochs via MNE's PSD estimator[cite: 5, 15].
+
+---
+
+## Honest Limitations & Next Steps
+
+* **No ICA yet:** Simple peak-to-peak thresholding drops entire 2-second epochs rather than isolating individual blink/muscle components (EOG/ECG) via Independent Component Analysis (ICA) or interpolating bad channels[cite: 8, 15]. ICA is intentionally deferred for now because automated ICA on free-tier cloud hosting is slow and typically requires human review of scalp topographies to avoid misclassifying brainwaves as artifacts.
+* **Single default recording:** Currently demonstrates deterministic QC on one PhysioNet EEGBCI run; multi-subject/file upload support is a potential future step.
+
+---
+
+## Tech Stack
+* Python, NumPy, Matplotlib
+* MNE-Python (`mne.datasets.eegbci`, filtering, epoching, `compute_psd`)
+* Streamlit (deployed on Streamlit Community Cloud)
