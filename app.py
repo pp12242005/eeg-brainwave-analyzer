@@ -60,10 +60,10 @@ with col2:
     raw_clean.compute_psd(fmax=70, verbose=False).plot(
         average=True, amplitude=False, axes=ax2, show=False
     )
-   bp_str = f"BP: {l_freq}–{h_freq} Hz" if apply_bandpass else "BP: Off"
-notch_str = f"Notch: {notch_freq} Hz" if apply_notch else "Notch: Off"
-ax2.set_title(f"Cleaned EEG ({bp_str} | {notch_str})")
-st.pyplot(fig2)
+    bp_str = f"BP: {l_freq}–{h_freq} Hz" if apply_bandpass else "BP: Off"
+    notch_str = f"Notch: {notch_freq} Hz" if apply_notch else "Notch: Off"
+    ax2.set_title(f"Cleaned EEG ({bp_str} | {notch_str})")
+    st.pyplot(fig2)
 # Quick QC Readout
 st.info(
     f"**Recording info:** {len(raw.ch_names)} EEG channels | "
