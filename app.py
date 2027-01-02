@@ -129,7 +129,9 @@ with tab3:
 
 # Compute mean Alpha (8-12 Hz) & Beta (13-30 Hz) power before vs. after cleaning
 def get_band_power(inst, fmin, fmax):
-    psd = inst.compute_psd(fmin=fmin, fmax=fmax, verbose=False)
+    psd = inst.compute_psd(
+        method="welch", fmin=fmin, fmax=fmax, n_fft=320, verbose=False
+    )
     return float(np.mean(psd.get_data()) * 1e12)  # convert V^2/Hz to µV^2/Hz
 
 raw_alpha = get_band_power(raw, 8, 12)
